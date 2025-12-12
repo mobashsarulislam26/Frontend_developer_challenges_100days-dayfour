@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Scientific Calculator</title>
+<style>
+  :root{
+    --bg:#0b1220;
+    --panel:#0f1724;
+    --btn:#1f2937;
+    --accent:#06b6d4;
+    --text:#e6eef6;
+    --muted:#98a4b3;
+    --danger:#ef4444;
+    --glass: rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:linear-gradient(180deg,#071026 0%, #0b1220 100%);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    color:var(--text);
+    padding:20px;
+  }
+
+  .calc {
+    width:100%;
+    max-width:920px;
+    display:grid;
+    grid-template-columns: 1fr 320px;
+    gap:18px;
+  }
+  @media (max-width:880px){ .calc{ grid-template-columns: 1fr } }
+
+  .panel {
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:12px;
+    padding:16px;
+    box-shadow: 0 12px 30px rgba(2,6,23,0.6);
+  }
+
+  .display {
+    background: linear-gradient(90deg, rgba(0,0,0,0.1), rgba(255,255,255,0.02));
+    border-radius:10px;
+    padding:14px;
+    min-height:110px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    justify-content:center;
+  }
+  .expr {
+    color:var(--muted);
+    font-size:14px;
+    word-break:break-all;
+    min-height:20px;
+  }
+  .result {
+    font-size:28px;
+    font-weight:700;
+    overflow-x:auto;
+  }
+  .controls {
+    display:flex;
+    gap:8px;
+    margin-top:8px;
+    flex-wrap:wrap;
+  }
+  .small-btn {
+    background:var(--btn);
+    color:var(--text);
+    border:none;
+    padding:8px 10px;
+    border-radius:8px;
+    cursor:pointer;
+    font-weight:600;
+    font-size:13px;
+  }
+  .small-btn.toggle.active { background: linear-gradient(90deg,var(--accent),#0891b2); color:#022027; }
+  .small-btn.warn { background: linear-gradient(90deg,var(--danger),#f97316); color:#fff; }
+
+  .keyboard {
+    margin-top:12px;
+    display:grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap:8px;
+  }
+
+  .key {
+    background:var(--btn);
+    border-radius:10px;
+    padding:14px 10px;
+    text-align:center;
+    font-weight:700;
+    cursor:pointer;
+    user-select:none;
+    font-size:16px;
+    color:var(--text);
+    border:1px solid rgba(255,255,255,0.02);
+  }
+  .key.op { background: linear-gradient(90deg, rgba(6,182,212,0.08), rgba(6,182,212,0.03)); color:var(--accent); }
+  .key.func { background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); color:var(--muted); font-weight:600; }
+  .key.wide { grid-column: span 2; }
+  .key.equals { background: linear-gradient(90deg,var(--accent),#0891b2); color:#022027; font-size:18px; }
+
+  .right-col {
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .mem {
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .info {
+    font-size:13px;
+    color:var(--muted);
+  }
+
+  footer{ margin-top:10px; color:var(--muted); font-size:13px; text-align:center }
+</style>
+</head>
+<body>
+
+  <div class="calc" role="application" aria-label="Scientific Calculator">
+    <div class="panel">
+      <div class="display" id="display">
+        <div class="expr" id="expr">0</div>
+        <div class="result" id="result">0</div>
+      </div>
+
+      <div class="controls" aria-hidden="false">
+        <button class="small-btn toggle" id="degToggle" title="Degree / Radian toggle">DEG</button>
+        <button class="small-btn" id="pi">π</button>
+        <button class="small-btn" id="e">e</button>
+        <button class="small-btn" id="back" title="Backspace">⌫</button>
+        <button class="small-btn warn" id="ac" title="All Clear">AC</button>
+        <button class="small-btn" id="ce" title="Clear Entry">C</button>
+      </div>
+
+      <div class="keyboard" id="keyboard">
+        <!-- row1 -->
+        <div class="key func" data-action="func" data-value="sin(">sin</div>
+        <div class="key func" data-action="func" data-value="cos(">cos</div>
+        <div class="key func" data-action="func" data-value="tan(">tan</div>
+        <div class="key func" data-action="func" data-value="ln(">ln</div>
+        <div class="key func" data-action="func" data-value="log(">log</div>
+        <div class="key func" data-action="op" data-value="(">(</div>
+
+        <!-- row2 -->
+        <div class="key func" data-action="func" data-value="asin(">asin</div>
+        <div class="key func" data-action="func" data-value="acos(">acos</div>
+        <div class="key func" data-action="func" data-value="atan(">atan</div>
+        <div class="key func" data-action="func" data-value="sqrt(">√</div>
+        <div class="key func" data-action="op" data-value="^">^</div>
+        <div class="key func" data-action="op" data-value=")">)</div>
+
+        <!-- row3 -->
+        <div class="key" data-action="num" data-value="7">7</div>
+        <div class="key" data-action="num" data-value="8">8</div>
+        <div class="key" data-action="num" data-value="9">9</div>
+        <div class="key op" data-action="op" data-value="/">÷</div>
+        <div class="key op" data-action="op" data-value="*">×</div>
+        <div class="key func" data-action="op" data-value="%">%</div>
+
+        <!-- row4 -->
+        <div class="key" data-action="num" data-value="4">4</div>
+        <div class="key" data-action="num" data-value="5">5</div>
+        <div class="key" data-action="num" data-value="6">6</div>
+        <div class="key op" data-action="op" data-value="-">−</div>
+        <div class="key op" data-action="op" data-value="+">+</div>
+        <div class="key func" data-action="post" data-value="!">n!</div>
+
+        <!-- row5 -->
+        <div class="key" data-action="num" data-value="1">1</div>
+        <div class="key" data-action="num" data-value="2">2</div>
+        <div class="key" data-action="num" data-value="3">3</div>
+        <div class="key func" data-action="func" data-value="exp(">exp</div>
+        <div class="key func" data-action="op" data-value="^2">x²</div>
+        <div class="key key wide equals" data-action="equals" data-value="=">=</div>
+
+        <!-- row6 -->
+        <div class="key" data-action="num" data-value="0">0</div>
+        <div class="key" data-action="num" data-value=".">.</div>
+        <div class="key" data-action="op" data-value="±">±</div>
+        <div class="key func" data-action="func" data-value="1/(">1/x</div>
+        <div class="key func" data-action="func" data-value="abs(">abs</div>
+        <div class="key func" data-action="op" data-value=",">,</div>
+      </div>
+
+      <footer>Keyboard: numbers, + - * /, Enter = evaluate, Backspace, Esc (AC). Default precision: 10 decimals.</footer>
+    </div>
+
+    <div class="panel right-col" aria-hidden="false">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>Memory</strong>
+          <div class="info">MR: recall • M+: add • M-: sub • MC: clear</div>
+        </div>
+        <div class="mem" style="margin-top:8px">
+          <button class="small-btn" id="mc">MC</button>
+          <button class="small-btn" id="mr">MR</button>
+          <button class="small-btn" id="mplus">M+</button>
+          <button class="small-btn" id="mminus">M-</button>
+        </div>
+      </div>
+
+      <div>
+        <strong>Precision</strong>
+        <div style="margin-top:8px; display:flex; gap:8px; align-items:center">
+          <input id="precision" type="range" min="0" max="15" value="10" />
+          <div class="info" id="precLabel">10</div>
+        </div>
+        <div class="info" style="margin-top:6px">Round results to chosen decimal places.</div>
+      </div>
+
+      <div>
+        <strong>Info</strong>
+        <p class="info" style="margin-top:6px">
+          Trig uses DEG when <strong>DEG</strong> is active. Supports parentheses, functions, and factorial (integer ≥0).
+        </p>
+      </div>
+
+      <div>
+        <strong>History (last 6)</strong>
+        <div id="history" class="info" style="margin-top:8px; display:flex;flex-direction:column; gap:6px; max-height:220px; overflow:auto"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/*
+  Scientific Calculator
+  - Tokenize -> Shunting-yard -> Evaluate RPN
+  - Functions supported: sin, cos, tan, asin, acos, atan, ln, log, sqrt, exp, abs
+  - Constants: pi, e
+  - Postfix factorial (n!)
+  - Deg/Rad toggle
+  - Memory (single slot)
+  - Precision slider (0-15, default 10)
+  - Keyboard support
+*/
+
+// DOM
+const exprEl = document.getElementById('expr');
+const resultEl = document.getElementById('result');
+const keys = document.getElementById('keyboard');
+const degBtn = document.getElementById('degToggle');
+const backBtn = document.getElementById('back');
+const acBtn = document.getElementById('ac');
+const ceBtn = document.getElementById('ce');
+const piBtn = document.getElementById('pi');
+const eBtn = document.getElementById('e');
+const mcBtn = document.getElementById('mc');
+const mrBtn = document.getElementById('mr');
+const mplusBtn = document.getElementById('mplus');
+const mminusBtn = document.getElementById('mminus');
+const precisionInput = document.getElementById('precision');
+const precLabel = document.getElementById('precLabel');
+const historyEl = document.getElementById('history');
+
+// state
+let expression = '';
+let memory = 0;
+let isDeg = true;
+let precision = Number(precisionInput.value) || 10;
+let history = [];
+
+// operator definitions
+const operators = {
+  '+' : {prec:2, assoc:'L'},
+  '-' : {prec:2, assoc:'L'},
+  '*' : {prec:3, assoc:'L'},
+  '/' : {prec:3, assoc:'L'},
+  '^' : {prec:4, assoc:'R'},
+  '%' : {prec:3, assoc:'L'},
+};
+
+// functions set
+const functionsSet = new Set(['sin','cos','tan','asin','acos','atan','ln','log','sqrt','exp','abs','1/']);
+
+// update UI
+function render(){
+  exprEl.textContent = expression || '0';
+  if (expression.trim() === '') resultEl.textContent = '0';
+}
+render();
+
+// helpers
+function pushHistory(expr, res){
+  history.unshift({expr, res});
+  if (history.length > 6) history.pop();
+  renderHistory();
+}
+function renderHistory(){
+  historyEl.innerHTML = '';
+  for (const h of history){
+    const div = document.createElement('div');
+    div.style.opacity = '0.95';
+    div.style.padding = '6px';
+    div.style.borderRadius = '6px';
+    div.style.background = 'rgba(255,255,255,0.02)';
+    div.style.fontSize = '13px';
+    div.textContent = `${h.expr} = ${h.res}`;
+    div.addEventListener('click', () => {
+      expression = h.expr;
+      render();
+      evaluateExpression();
+    });
+    historyEl.appendChild(div);
+  }
+}
+
+function safeNumber(n){
+  if (!isFinite(n)) return NaN;
+  if (Math.abs(n) < 1e-15) n = 0; // avoid -0 weirdness
+  const p = Math.max(0, Math.min(15, precision|0));
+  return Number(Number(n).toFixed(p));
+}
+
+function angleToRad(x){
+  return isDeg ? (x * Math.PI / 180) : x;
+}
+
+// Tokenizer
+function tokenize(expr){
+  const tokens = [];
+  const s = expr.trim();
+  let i=0;
+  while (i < s.length){
+    const ch = s[i];
+    // number (incl decimal)
+    if (/\d|\./.test(ch)){
+      let num = ch; i++;
+      while (i < s.length && /[\d.]/.test(s[i])){ num += s[i]; i++; }
+      tokens.push({type:'number', value:num});
+      continue;
+    }
+    // letters = functions/constants
+    if (/[a-zA-Z]/.test(ch) || ch === 'π'){
+      // accept pi symbol or names
+      if (ch === 'π'){
+        tokens.push({type:'number', value: Math.PI.toString()});
+        i++; continue;
+      }
+      let name = ch; i++;
+      while (i < s.length && /[a-zA-Z0-9_]/.test(s[i])){ name += s[i]; i++; }
+      // normalize: if name is 'pi' treat as constant
+      if (name.toLowerCase() === 'pi'){
+        tokens.push({type:'number', value: Math.PI.toString()});
+      } else if (name.toLowerCase() === 'e'){
+        tokens.push({type:'number', value: Math.E.toString()});
+      } else {
+        tokens.push({type:'func', value: name.toLowerCase()});
+      }
+      continue;
+    }
+    // operators & parentheses & comma
+    if ('+-*/^()%!,'.includes(ch)){
+      // handle unary plus/minus: we'll mark as 'u-' if unary
+      if ((ch === '+' || ch === '-') ){
+        // unary if at start or after another operator or after '(' or ','
+        const prev = tokens.length ? tokens[tokens.length-1] : null;
+        if (!prev || (prev.type === 'op' && prev.value !== ')') || prev.type === 'comma' || prev.type === 'lparen'){
+          // unary
+          tokens.push({type:'op', value: ch === '+' ? 'u+' : 'u-'});
+          i++; continue;
+        }
+      }
+      if (ch === '('){ tokens.push({type:'lparen', value:'('}); i++; continue; }
+      if (ch === ')'){ tokens.push({type:'rparen', value:')'}); i++; continue; }
+      if (ch === ','){ tokens.push({type:'comma', value:','}); i++; continue; }
+      if (ch === '!'){ tokens.push({type:'post', value:'!'}); i++; continue; }
+      // normal op
+      tokens.push({type:'op', value: ch});
+      i++; continue;
+    }
+    // whitespace
+    if (/\s/.test(ch)){ i++; continue; }
+    // unknown char: skip
+    i++;
+  }
+  return tokens;
+}
+
+// Shunting Yard -> RPN
+function toRPN(tokens){
+  const out = [];
+  const stack = [];
+  for (let i=0;i<tokens.length;i++){
+    const t = tokens[i];
+    if (t.type === 'number'){
+      out.push(t);
+    } else if (t.type === 'func'){
+      stack.push(t);
+    } else if (t.type === 'comma'){
+      // pop until left paren found
+      while (stack.length && stack[stack.length-1].type !== 'lparen'){
+        out.push(stack.pop());
+      }
+    } else if (t.type === 'op'){
+      const op = t.value;
+      // unary operators 'u-' 'u+' treat with high precedence
+      const o1 = (op === 'u-' || op === 'u+') ? {prec:5, assoc:'R'} : (operators[op] || {prec:1, assoc:'L'});
+      while (stack.length){
+        const top = stack[stack.length-1];
+        if (top.type === 'op'){
+          const o2 = (top.value === 'u-'||top.value==='u+') ? {prec:5, assoc:'R'} : (operators[top.value] || {prec:1, assoc:'L'});
+          if ((o1.assoc === 'L' && o1.prec <= o2.prec) || (o1.assoc === 'R' && o1.prec < o2.prec)){
+            out.push(stack.pop());
+            continue;
+          }
+        } else if (top.type === 'func'){
+          out.push(stack.pop());
+          continue;
+        }
+        break;
+      }
+      stack.push(t);
+    } else if (t.type === 'lparen'){
+      stack.push(t);
+    } else if (t.type === 'rparen'){
+      while (stack.length && stack[stack.length-1].type !== 'lparen'){
+        out.push(stack.pop());
+      }
+      if (stack.length && stack[stack.length-1].type === 'lparen'){
+        stack.pop();
+      }
+      // if function on top, pop it
+      if (stack.length && stack[stack.length-1].type === 'func'){
+        out.push(stack.pop());
+      }
+    } else if (t.type === 'post'){ // postfix like factorial
+      out.push(t);
+    }
+  }
+  while (stack.length){
+    out.push(stack.pop());
+  }
+  return out;
+}
+
+// factorial (integer >=0)
+function factorial(n){
+  if (n < 0) return NaN;
+  if (n === 0 || n === 1) return 1;
+  if (!Number.isInteger(n)) return NaN;
+  let res = 1;
+  for (let i=2;i<=n;i++) res *= i;
+  return res;
+}
+
+// evaluate RPN
+function evalRPN(rpn){
+  const stack = [];
+  for (let i=0;i<rpn.length;i++){
+    const t = rpn[i];
+    if (t.type === 'number'){
+      stack.push(Number(t.value));
+    } else if (t.type === 'op'){
+      const op = t.value;
+      if (op === 'u-' || op === 'u+'){
+        const a = stack.pop();
+        stack.push(op === 'u-' ? -a : +a);
+        continue;
+      }
+      const b = stack.pop(); const a = stack.pop();
+      if (a === undefined || b === undefined) return NaN;
+      let res = NaN;
+      switch(op){
+        case '+': res = a + b; break;
+        case '-': res = a - b; break;
+        case '*': res = a * b; break;
+        case '/': res = b === 0 ? NaN : a / b; break;
+        case '^': res = Math.pow(a, b); break;
+        case '%': res = a % b; break;
+        default: res = NaN;
+      }
+      stack.push(res);
+    } else if (t.type === 'func'){
+      const name = t.value;
+      const a = stack.pop();
+      if (a === undefined) return NaN;
+      let res = NaN;
+      switch(name){
+        case 'sin': res = Math.sin(angleToRad(a)); break;
+        case 'cos': res = Math.cos(angleToRad(a)); break;
+        case 'tan': res = Math.tan(angleToRad(a)); break;
+        case 'asin': res = isDeg ? (Math.asin(a) * 180 / Math.PI) : Math.asin(a); break;
+        case 'acos': res = isDeg ? (Math.acos(a) * 180 / Math.PI) : Math.acos(a); break;
+        case 'atan': res = isDeg ? (Math.atan(a) * 180 / Math.PI) : Math.atan(a); break;
+        case 'ln': res = a <= 0 ? NaN : Math.log(a); break;
+        case 'log': res = a <= 0 ? NaN : Math.log10 ? Math.log10(a) : Math.log(a)/Math.LN10; break;
+        case 'sqrt': res = a < 0 ? NaN : Math.sqrt(a); break;
+        case 'exp': res = Math.exp(a); break;
+        case 'abs': res = Math.abs(a); break;
+        case '1/': res = a === 0 ? NaN : 1 / a; break;
+        default: res = NaN;
+      }
+      stack.push(res);
+    } else if (t.type === 'post'){ // factorial
+      if (t.value === '!'){
+        const a = stack.pop();
+        if (a === undefined) return NaN;
+        stack.push(factorial(a));
+      } else {
+        return NaN;
+      }
+    }
+  }
+  return stack.length === 1 ? stack[0] : NaN;
+}
+
+// main evaluate function
+function evaluateExpression(){
+  try {
+    const tokens = tokenize(expression.replace(/×/g,'*').replace(/÷/g,'/').replace(/–/g,'-').replace(/−/g,'-'));
+    const rpn = toRPN(tokens);
+    const val = evalRPN(rpn);
+    const safe = safeNumber(val);
+    resultEl.textContent = isNaN(safe) ? 'Error' : String(safe);
+    if (!isNaN(safe)) pushHistory(expression, safe);
+    return safe;
+  } catch (err){
+    resultEl.textContent = 'Error';
+    return NaN;
+  }
+}
+
+// input helpers
+function appendToExpression(s){
+  // friendly conversions: x² -> ^2 ; 1/x -> 1/(
+  expression = expression + s;
+  render();
+}
+function backspace(){
+  expression = expression.slice(0, -1);
+  render();
+}
+function clearAll(){ expression = ''; render(); resultEl.textContent = '0'; }
+function clearEntry(){ expression = ''; render(); }
+function pressEquals(){ evaluateExpression(); }
+
+// wire up keyboard clicks
+keys.addEventListener('click', (ev) => {
+  const k = ev.target.closest('.key');
+  if (!k) return;
+  const action = k.dataset.action;
+  const val = k.dataset.value;
+  if (action === 'num'){
+    appendToExpression(val);
+  } else if (action === 'op'){
+    if (val === '±'){
+      // unary negate; append u- around number? easier: wrap with (0-(
+      // We'll insert 'u-' unary operator: but tokenizer recognizes 'u-'. Simpler: if expression ends with a number, prepend '(-1)*'
+      // Simpler approach: append 'u-' which tokenizer recognizes only in unary context. To make it work we add '(0-'
+      appendToExpression('-');
+    } else if (val === '^2'){
+      appendToExpression('^2');
+    } else {
+      appendToExpression(val);
+    }
+  } else if (action === 'func'){
+    // many func: val like "sin(" or "sqrt("
+    appendToExpression(val);
+  } else if (action === 'post'){ // factorial
+    appendToExpression('!');
+  } else if (action === 'equals'){
+    pressEquals();
+  }
+});
+
+// other buttons
+degBtn.addEventListener('click', () => {
+  isDeg = !isDeg;
+  degBtn.classList.toggle('active', isDeg);
+  degBtn.textContent = isDeg ? 'DEG' : 'RAD';
+});
+backBtn.addEventListener('click', () => { backspace(); evaluateExpression(); });
+acBtn.addEventListener('click', () => { clearAll(); });
+ceBtn.addEventListener('click', () => { clearEntry(); });
+piBtn.addEventListener('click', () => { appendToExpression('pi'); });
+eBtn.addEventListener('click', () => { appendToExpression('e'); });
+
+// memory
+mcBtn.addEventListener('click', () => { memory = 0; mcBtn.classList.add('active'); setTimeout(()=>mcBtn.classList.remove('active'),180); });
+mrBtn.addEventListener('click', () => { appendToExpression(String(memory)); });
+mplusBtn.addEventListener('click', () => {
+  const v = evaluateExpression();
+  if (!isNaN(v)) memory += v;
+});
+mminusBtn.addEventListener('click', () => {
+  const v = evaluateExpression();
+  if (!isNaN(v)) memory -= v;
+});
+
+// precision slider
+precisionInput.addEventListener('input', (e) => {
+  precision = Number(e.target.value)|0;
+  precLabel.textContent = precision;
+  // re-evaluate to update result rounding
+  const cur = evaluateExpression();
+  if (!isNaN(cur)) resultEl.textContent = String(safeNumber(cur));
+});
+
+// keyboard support
+window.addEventListener('keydown', (e) => {
+  // digits and dot
+  if ((e.key >= '0' && e.key <= '9') || e.key === '.'){
+    appendToExpression(e.key);
+    e.preventDefault();
+    return;
+  }
+  if (e.key === '+') { appendToExpression('+'); e.preventDefault(); return; }
+  if (e.key === '-') { appendToExpression('-'); e.preventDefault(); return; }
+  if (e.key === '*') { appendToExpression('*'); e.preventDefault(); return; }
+  if (e.key === '/') { appendToExpression('/'); e.preventDefault(); return; }
+  if (e.key === '^') { appendToExpression('^'); e.preventDefault(); return; }
+  if (e.key === '(') { appendToExpression('('); e.preventDefault(); return; }
+  if (e.key === ')') { appendToExpression(')'); e.preventDefault(); return; }
+  if (e.key === 'Enter' || e.key === '='){ pressEquals(); e.preventDefault(); return; }
+  if (e.key === 'Backspace'){ backspace(); e.preventDefault(); return; }
+  if (e.key === 'Escape'){ clearAll(); e.preventDefault(); return; }
+  // shorthand trig keys (optional)
+  const lower = e.key.toLowerCase();
+  if (lower === 's'){ appendToExpression('sin('); e.preventDefault(); return; }
+  if (lower === 'c'){ appendToExpression('cos('); e.preventDefault(); return; }
+  if (lower === 't'){ appendToExpression('tan('); e.preventDefault(); return; }
+});
+
+// Evaluate on paste or when expression changes? We'll show result when user requests '=' or clicks history item
+// But also evaluate live on some changes:
+let liveTimer = null;
+document.addEventListener('input', () => {
+  if (liveTimer) clearTimeout(liveTimer);
+  liveTimer = setTimeout(()=>{ evaluateExpression(); }, 450);
+});
+keys.addEventListener('click', () => { evaluateExpression(); });
+
+// small UX: clicking expression allows editing? user types via keyboard
+
+// initialize
+degBtn.classList.add('active');
+precLabel.textContent = precision;
+renderHistory();
+evaluateExpression();
+
+</script>
+</body>
+</html>
